@@ -48,7 +48,7 @@
   <body>
     <main>
       <h1>Chess Board</h1>
-      <p class="turn-status" id="turn-status" role="status">White's turn</p>
+      <p class="turn-status" id="turn-status" role="status">White to move</p>
       <div class="chess-board" role="grid" aria-label="Chess board in the standard starting position">
         <div class="square--light" role="gridcell">♜</div><div class="square--dark" role="gridcell">♞</div><div class="square--light" role="gridcell">♝</div><div class="square--dark" role="gridcell">♛</div><div class="square--light" role="gridcell">♚</div><div class="square--dark" role="gridcell">♝</div><div class="square--light" role="gridcell">♞</div><div class="square--dark" role="gridcell">♜</div>
         <div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div>
@@ -78,9 +78,15 @@
         return piece && (isWhitePiece(piece) ? "white" : "black") === activeColor;
       }
 
+      function updateTurnStatus() {
+        const player = activeColor === "white" ? "White" : "Black";
+        const squares = Array.from(board.querySelectorAll('[role="gridcell"]'));
+        turnStatus.textContent = `${player} to move${isKingInCheck(squares, activeColor) ? ` — ${player} is in check` : ""}`;
+      }
+
       function switchTurn() {
         activeColor = activeColor === "white" ? "black" : "white";
-        turnStatus.textContent = `${activeColor === "white" ? "White" : "Black"}'s turn`;
+        updateTurnStatus();
       }
 
       function hasClearPath(squares, fromIndex, toIndex, rowStep, columnStep) {
@@ -99,8 +105,7 @@
         return true;
       }
 
-      function isLegalMove(fromSquare, toSquare) {
-        const squares = Array.from(board.querySelectorAll('[role="gridcell"]'));
+      function isLegalMove(fromSquare, toSquare, squares = Array.from(board.querySelectorAll('[role="gridcell"]'))) {
         const fromIndex = squares.indexOf(fromSquare);
         const toIndex = squares.indexOf(toSquare);
         const piece = fromSquare.textContent.trim();
@@ -153,6 +158,72 @@
         );
       }
 
+      function isSquareAttacked(squares, targetIndex, attackingColor) {
+        const targetRow = Math.floor(targetIndex / 8);
+        const targetColumn = targetIndex % 8;
+
+        return squares.some((square, fromIndex) => {
+          const piece = square.textContent.trim();
+          if (!piece || (isWhitePiece(piece) ? "white" : "black") !== attackingColor) {
+            return false;
+          }
+
+          const fromRow = Math.floor(fromIndex / 8);
+          const fromColumn = fromIndex % 8;
+          const rowChange = targetRow - fromRow;
+          const columnChange = targetColumn - fromColumn;
+          const absoluteRowChange = Math.abs(rowChange);
+          const absoluteColumnChange = Math.abs(columnChange);
+          const type = pieceTypes[piece];
+
+          if (type === "pawn") {
+            return rowChange === (isWhitePiece(piece) ? -1 : 1) && absoluteColumnChange === 1;
+          }
+
+          if (type === "knight") {
+            return (absoluteRowChange === 2 && absoluteColumnChange === 1) ||
+              (absoluteRowChange === 1 && absoluteColumnChange === 2);
+          }
+
+          if (type === "king") {
+            return absoluteRowChange <= 1 && absoluteColumnChange <= 1 &&
+              (absoluteRowChange !== 0 || absoluteColumnChange !== 0);
+          }
+
+          const isStraight = (absoluteRowChange === 0) !== (absoluteColumnChange === 0);
+          const isDiagonal = absoluteRowChange === absoluteColumnChange && absoluteRowChange !== 0;
+          const attacksLikePiece = type === "rook" ? isStraight :
+            type === "bishop" ? isDiagonal : isStraight || isDiagonal;
+
+          return attacksLikePiece && hasClearPath(
+            squares,
+            fromIndex,
+            targetIndex,
+            Math.sign(rowChange),
+            Math.sign(columnChange),
+          );
+        });
+      }
+
+      function isKingInCheck(squares, color) {
+        const king = color === "white" ? "♔" : "♚";
+        const kingIndex = squares.findIndex((square) => square.textContent.trim() === king);
+        return kingIndex >= 0 && isSquareAttacked(
+          squares,
+          kingIndex,
+          color === "white" ? "black" : "white",
+        );
+      }
+
+      function leavesOwnKingInCheck(fromSquare, toSquare, squares) {
+        const fromIndex = squares.indexOf(fromSquare);
+        const toIndex = squares.indexOf(toSquare);
+        const simulatedSquares = squares.map((square) => ({ textContent: square.textContent }));
+        simulatedSquares[toIndex].textContent = simulatedSquares[fromIndex].textContent;
+        simulatedSquares[fromIndex].textContent = "";
+        return isKingInCheck(simulatedSquares, activeColor);
+      }
+
       board.addEventListener("click", (event) => {
         const square = event.target.closest('[role="gridcell"]');
 
@@ -162,7 +233,10 @@
 
         const selectedSquare = board.querySelector(".square--selected");
 
-        if (selectedSquare && selectedSquare !== square && isLegalMove(selectedSquare, square)) {
+        const squares = Array.from(board.querySelectorAll('[role="gridcell"]'));
+        if (selectedSquare && selectedSquare !== square &&
+            isLegalMove(selectedSquare, square, squares) &&
+            !leavesOwnKingInCheck(selectedSquare, square, squares)) {
           square.textContent = selectedSquare.textContent;
           selectedSquare.textContent = "";
           selectedSquare.classList.remove("square--selected");

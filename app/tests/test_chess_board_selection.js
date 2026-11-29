@@ -24,7 +24,7 @@ class ClassList {
 
 function createBoard() {
   let clickHandler;
-  const turnStatus = { textContent: "White's turn" };
+  const turnStatus = { textContent: "White to move" };
   const board = {
     squares: [],
     addEventListener(eventName, handler) {
@@ -59,7 +59,7 @@ function createBoard() {
 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  vm.runInNewContext(script, {
+  const context = {
     document: {
       querySelector(selector) {
         if (selector === ".chess-board") return board;
@@ -67,7 +67,8 @@ function createBoard() {
         throw new Error(`Unexpected selector: ${selector}`);
       },
     },
-  });
+  };
+  vm.runInNewContext(script, context);
 
   while (board.squares.length < 64) {
     createSquare("");
@@ -76,7 +77,9 @@ function createBoard() {
   return {
     click: (square) => clickHandler({ target: square }),
     square: (row, column) => board.squares[row * 8 + column],
+    squares: board.squares,
     turnStatus,
+    isKingInCheck: context.isKingInCheck,
   };
 }
 
@@ -121,7 +124,7 @@ test("a pawn captures one square diagonally forward", () => {
   assert.equal(blackPawn.textContent, "♙");
   assert.equal(whitePawn.classList.contains("square--selected"), false);
   assert.equal(blackPawn.classList.contains("square--selected"), false);
-  assert.equal(turnStatus.textContent, "Black's turn");
+  assert.equal(turnStatus.textContent, "Black to move");
 });
 
 test("white starts, and a valid move alternates the selectable colour and status", () => {
@@ -133,19 +136,19 @@ test("white starts, and a valid move alternates the selectable colour and status
   whitePawn.textContent = "♙";
   blackPawn.textContent = "♟";
 
-  assert.equal(turnStatus.textContent, "White's turn");
+  assert.equal(turnStatus.textContent, "White to move");
   click(blackPawn);
   assert.equal(blackPawn.classList.contains("square--selected"), false);
 
   click(whitePawn);
   click(whiteDestination);
-  assert.equal(turnStatus.textContent, "Black's turn");
+  assert.equal(turnStatus.textContent, "Black to move");
 
   click(whiteDestination);
   assert.equal(whiteDestination.classList.contains("square--selected"), false);
   click(blackPawn);
   click(blackDestination);
-  assert.equal(turnStatus.textContent, "White's turn");
+  assert.equal(turnStatus.textContent, "White to move");
 });
 
 test("an invalid move does not change the active turn", () => {
@@ -159,7 +162,7 @@ test("an invalid move does not change the active turn", () => {
 
   assert.equal(whitePawn.textContent, "♙");
   assert.equal(illegalDestination.textContent, "");
-  assert.equal(turnStatus.textContent, "White's turn");
+  assert.equal(turnStatus.textContent, "White to move");
 });
 
 test("black pawns move and capture toward increasing row numbers", () => {
@@ -287,6 +290,70 @@ test("pawns cannot move backward, sideways, diagonally without a capture, or for
     assert.equal(attempt.source.textContent, "♙");
     assert.equal(attempt.source.classList.contains("square--selected"), true);
   }
+});
+
+test("detects attacks on both kings", () => {
+  const whiteKing = createBoard();
+  whiteKing.square(7, 4).textContent = "♔";
+  whiteKing.square(0, 4).textContent = "♜";
+  assert.equal(whiteKing.isKingInCheck(whiteKing.squares, "white"), true);
+
+  const blackKing = createBoard();
+  blackKing.square(0, 4).textContent = "♚";
+  blackKing.square(3, 1).textContent = "♗";
+  assert.equal(blackKing.isKingInCheck(blackKing.squares, "black"), true);
+});
+
+test("a move that exposes the moving side's king is blocked without changing board or turn", () => {
+  const { click, square, turnStatus } = createBoard();
+  const king = square(7, 4);
+  const shieldingRook = square(6, 4);
+  const attackingRook = square(0, 4);
+  king.textContent = "♔";
+  shieldingRook.textContent = "♖";
+  attackingRook.textContent = "♜";
+
+  click(shieldingRook);
+  click(square(6, 3));
+
+  assert.equal(shieldingRook.textContent, "♖");
+  assert.equal(square(6, 3).textContent, "");
+  assert.equal(shieldingRook.classList.contains("square--selected"), true);
+  assert.equal(turnStatus.textContent, "White to move");
+});
+
+test("a move that resolves check is allowed", () => {
+  const { click, square, turnStatus } = createBoard();
+  const king = square(7, 4);
+  const blockingRook = square(6, 3);
+  king.textContent = "♔";
+  blockingRook.textContent = "♖";
+  square(0, 4).textContent = "♜";
+
+  click(blockingRook);
+  click(square(6, 4));
+
+  assert.equal(blockingRook.textContent, "");
+  assert.equal(square(6, 4).textContent, "♖");
+  assert.equal(turnStatus.textContent, "Black to move");
+});
+
+test("the turn status reports when the active player is in check", () => {
+  const { click, square, squares, turnStatus, isKingInCheck } = createBoard();
+  square(7, 4).textContent = "♔";
+  square(6, 0).textContent = "♙";
+  const attackingRook = square(0, 0);
+  attackingRook.textContent = "♜";
+
+  click(square(6, 0));
+  click(square(5, 0));
+  click(attackingRook);
+  click(square(0, 4));
+
+  assert.equal(squares[4].textContent, "♜");
+  assert.equal(squares[60].textContent, "♔");
+  assert.equal(isKingInCheck(squares, "white"), true);
+  assert.equal(turnStatus.textContent, "White to move — White is in check");
 });
 
 test("clicking an empty square without a selection does not select it", () => {
