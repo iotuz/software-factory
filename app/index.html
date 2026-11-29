@@ -23,6 +23,7 @@
 
       main { width: min(90vmin, 42rem); }
       h1 { margin: 0 0 1rem; text-align: center; }
+      .turn-status { margin: 0 0 1rem; text-align: center; }
 
       .chess-board {
         display: grid;
@@ -47,6 +48,7 @@
   <body>
     <main>
       <h1>Chess Board</h1>
+      <p class="turn-status" id="turn-status" role="status">White's turn</p>
       <div class="chess-board" role="grid" aria-label="Chess board in the standard starting position">
         <div class="square--light" role="gridcell">♜</div><div class="square--dark" role="gridcell">♞</div><div class="square--light" role="gridcell">♝</div><div class="square--dark" role="gridcell">♛</div><div class="square--light" role="gridcell">♚</div><div class="square--dark" role="gridcell">♝</div><div class="square--light" role="gridcell">♞</div><div class="square--dark" role="gridcell">♜</div>
         <div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div>
@@ -60,6 +62,8 @@
     </main>
     <script>
       const board = document.querySelector(".chess-board");
+      const turnStatus = document.querySelector("#turn-status");
+      let activeColor = "white";
       const whitePieces = new Set(["♔", "♕", "♖", "♗", "♘", "♙"]);
       const pieceTypes = {
         "♔": "king", "♕": "queen", "♖": "rook", "♗": "bishop", "♘": "knight", "♙": "pawn",
@@ -68,6 +72,15 @@
 
       function isWhitePiece(piece) {
         return whitePieces.has(piece.trim());
+      }
+
+      function isActivePiece(piece) {
+        return piece && (isWhitePiece(piece) ? "white" : "black") === activeColor;
+      }
+
+      function switchTurn() {
+        activeColor = activeColor === "white" ? "black" : "white";
+        turnStatus.textContent = `${activeColor === "white" ? "White" : "Black"}'s turn`;
       }
 
       function hasClearPath(squares, fromIndex, toIndex, rowStep, columnStep) {
@@ -153,6 +166,7 @@
           square.textContent = selectedSquare.textContent;
           selectedSquare.textContent = "";
           selectedSquare.classList.remove("square--selected");
+          switchTurn();
           return;
         }
 
@@ -161,7 +175,7 @@
           return;
         }
 
-        if (!selectedSquare && square.textContent.trim()) {
+        if (!selectedSquare && isActivePiece(square.textContent.trim())) {
           square.classList.add("square--selected");
         }
       });
