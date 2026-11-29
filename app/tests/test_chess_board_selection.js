@@ -75,7 +75,7 @@ test("clicking a piece selects it, changes selection, and toggles it off", () =>
   assert.equal(knight.classList.contains("square--selected"), false);
 });
 
-test("clicking an empty square does not select it or clear a selected piece", () => {
+test("clicking an empty square moves the selected piece and clears its selection", () => {
   const { click, createSquare } = createBoard();
   const pawn = createSquare("♟");
   const emptySquare = createSquare("");
@@ -83,6 +83,8 @@ test("clicking an empty square does not select it or clear a selected piece", ()
   click(pawn);
   click(emptySquare);
 
-  assert.equal(pawn.classList.contains("square--selected"), true);
+  assert.equal(pawn.textContent, "");
+  assert.equal(emptySquare.textContent, "♟");
+  assert.equal(pawn.classList.contains("square--selected"), false);
   assert.equal(emptySquare.classList.contains("square--selected"), false);
 });
