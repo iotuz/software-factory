@@ -4,7 +4,7 @@ This folder contains the built example produced by factory tasks. Keep factory i
 
 ## Manual verification
 
-Open `index.html` in a browser. The page should display an empty 8×8 chess board with alternating light and dark squares.
+Open `index.html` in a browser. The page should display an 8×8 chess board with alternating light and dark squares and the standard initial piece setup.
 
 To run the board structure test:
 

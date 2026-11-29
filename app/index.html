@@ -34,20 +34,27 @@
 
       .square--light { background: var(--light-square); }
       .square--dark { background: var(--dark-square); }
+
+      [role="gridcell"] {
+        display: grid;
+        place-items: center;
+        font-size: clamp(1.75rem, 7vmin, 4rem);
+        line-height: 1;
+      }
     </style>
   </head>
   <body>
     <main>
       <h1>Chess Board</h1>
-      <div class="chess-board" role="grid" aria-label="Empty chess board">
+      <div class="chess-board" role="grid" aria-label="Chess board in the standard starting position">
+        <div class="square--light" role="gridcell">♜</div><div class="square--dark" role="gridcell">♞</div><div class="square--light" role="gridcell">♝</div><div class="square--dark" role="gridcell">♛</div><div class="square--light" role="gridcell">♚</div><div class="square--dark" role="gridcell">♝</div><div class="square--light" role="gridcell">♞</div><div class="square--dark" role="gridcell">♜</div>
+        <div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div><div class="square--dark" role="gridcell">♟</div><div class="square--light" role="gridcell">♟</div>
         <div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div>
         <div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div>
         <div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div>
         <div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div>
-        <div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div>
-        <div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div>
-        <div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div>
-        <div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div>
+        <div class="square--light" role="gridcell">♙</div><div class="square--dark" role="gridcell">♙</div><div class="square--light" role="gridcell">♙</div><div class="square--dark" role="gridcell">♙</div><div class="square--light" role="gridcell">♙</div><div class="square--dark" role="gridcell">♙</div><div class="square--light" role="gridcell">♙</div><div class="square--dark" role="gridcell">♙</div>
+        <div class="square--dark" role="gridcell">♖</div><div class="square--light" role="gridcell">♘</div><div class="square--dark" role="gridcell">♗</div><div class="square--light" role="gridcell">♕</div><div class="square--dark" role="gridcell">♔</div><div class="square--light" role="gridcell">♗</div><div class="square--dark" role="gridcell">♘</div><div class="square--light" role="gridcell">♖</div>
       </div>
     </main>
   </body>
