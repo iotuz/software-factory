@@ -24,6 +24,7 @@ class ClassList {
 
 function createBoard() {
   let clickHandler;
+  const turnStatus = { textContent: "White's turn" };
   const board = {
     squares: [],
     addEventListener(eventName, handler) {
@@ -58,7 +59,15 @@ function createBoard() {
 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  vm.runInNewContext(script, { document: { querySelector: () => board } });
+  vm.runInNewContext(script, {
+    document: {
+      querySelector(selector) {
+        if (selector === ".chess-board") return board;
+        if (selector === "#turn-status") return turnStatus;
+        throw new Error(`Unexpected selector: ${selector}`);
+      },
+    },
+  });
 
   while (board.squares.length < 64) {
     createSquare("");
@@ -67,13 +76,14 @@ function createBoard() {
   return {
     click: (square) => clickHandler({ target: square }),
     square: (row, column) => board.squares[row * 8 + column],
+    turnStatus,
   };
 }
 
 test("clicking a piece selects it and toggles it off", () => {
   const { click, square } = createBoard();
-  const rook = square(0, 0);
-  rook.textContent = "♜";
+  const rook = square(7, 0);
+  rook.textContent = "♖";
 
   click(rook);
   assert.equal(rook.classList.contains("square--selected"), true);
@@ -84,21 +94,21 @@ test("clicking a piece selects it and toggles it off", () => {
 
 test("a pawn moves forward one square and clears its selection", () => {
   const { click, square } = createBoard();
-  const pawn = square(1, 0);
-  const emptySquare = square(2, 0);
-  pawn.textContent = "♟";
+  const pawn = square(6, 0);
+  const emptySquare = square(5, 0);
+  pawn.textContent = "♙";
 
   click(pawn);
   click(emptySquare);
 
   assert.equal(pawn.textContent, "");
-  assert.equal(emptySquare.textContent, "♟");
+  assert.equal(emptySquare.textContent, "♙");
   assert.equal(pawn.classList.contains("square--selected"), false);
   assert.equal(emptySquare.classList.contains("square--selected"), false);
 });
 
 test("a pawn captures one square diagonally forward", () => {
-  const { click, square } = createBoard();
+  const { click, square, turnStatus } = createBoard();
   const whitePawn = square(6, 3);
   const blackPawn = square(5, 4);
   whitePawn.textContent = "♙";
@@ -111,13 +121,52 @@ test("a pawn captures one square diagonally forward", () => {
   assert.equal(blackPawn.textContent, "♙");
   assert.equal(whitePawn.classList.contains("square--selected"), false);
   assert.equal(blackPawn.classList.contains("square--selected"), false);
+  assert.equal(turnStatus.textContent, "Black's turn");
+});
+
+test("white starts, and a valid move alternates the selectable colour and status", () => {
+  const { click, square, turnStatus } = createBoard();
+  const whitePawn = square(6, 0);
+  const whiteDestination = square(5, 0);
+  const blackPawn = square(1, 0);
+  const blackDestination = square(2, 0);
+  whitePawn.textContent = "♙";
+  blackPawn.textContent = "♟";
+
+  assert.equal(turnStatus.textContent, "White's turn");
+  click(blackPawn);
+  assert.equal(blackPawn.classList.contains("square--selected"), false);
+
+  click(whitePawn);
+  click(whiteDestination);
+  assert.equal(turnStatus.textContent, "Black's turn");
+
+  click(whiteDestination);
+  assert.equal(whiteDestination.classList.contains("square--selected"), false);
+  click(blackPawn);
+  click(blackDestination);
+  assert.equal(turnStatus.textContent, "White's turn");
+});
+
+test("an invalid move does not change the active turn", () => {
+  const { click, square, turnStatus } = createBoard();
+  const whitePawn = square(6, 0);
+  const illegalDestination = square(6, 1);
+  whitePawn.textContent = "♙";
+
+  click(whitePawn);
+  click(illegalDestination);
+
+  assert.equal(whitePawn.textContent, "♙");
+  assert.equal(illegalDestination.textContent, "");
+  assert.equal(turnStatus.textContent, "White's turn");
 });
 
 test("black pawns move and capture toward increasing row numbers", () => {
-  const forward = move({ piece: "♟", from: [1, 3], to: [2, 3] });
+  const forward = move({ piece: "♟", from: [1, 3], to: [2, 3], openingMove: true });
   assert.equal(forward.destination.textContent, "♟");
 
-  const capture = move({ piece: "♟", from: [1, 3], to: [2, 4], target: "♙" });
+  const capture = move({ piece: "♟", from: [1, 3], to: [2, 4], target: "♙", openingMove: true });
   assert.equal(capture.destination.textContent, "♟");
 });
 
@@ -137,7 +186,7 @@ test("an illegal move leaves the board unchanged and keeps the piece selected", 
   assert.equal(whiteKnight.classList.contains("square--selected"), false);
 });
 
-function move({ piece, from, to, target = "", blockers = [] }) {
+function move({ piece, from, to, target = "", blockers = [], openingMove = false }) {
   const { click, square } = createBoard();
   const source = square(...from);
   const destination = square(...to);
@@ -145,6 +194,13 @@ function move({ piece, from, to, target = "", blockers = [] }) {
   destination.textContent = target;
   for (const [row, column, blocker] of blockers) {
     square(row, column).textContent = blocker;
+  }
+  if (openingMove) {
+    const whitePawn = square(6, 0);
+    const whiteDestination = square(5, 0);
+    whitePawn.textContent = "♙";
+    click(whitePawn);
+    click(whiteDestination);
   }
   click(source);
   click(destination);
@@ -155,10 +211,10 @@ test("knights make L-shaped moves and can jump over pieces", () => {
   const valid = move({ piece: "♘", from: [4, 4], to: [2, 5], blockers: [[3, 4, "♙"], [3, 5, "♟"]] });
   assert.equal(valid.destination.textContent, "♘");
 
-  const capture = move({ piece: "♞", from: [4, 4], to: [5, 6], target: "♙" });
+  const capture = move({ piece: "♞", from: [4, 4], to: [5, 6], target: "♙", openingMove: true });
   assert.equal(capture.destination.textContent, "♞");
 
-  const invalid = move({ piece: "♞", from: [4, 4], to: [4, 6] });
+  const invalid = move({ piece: "♞", from: [4, 4], to: [4, 6], openingMove: true });
   assert.equal(invalid.source.textContent, "♞");
   assert.equal(invalid.source.classList.contains("square--selected"), true);
 });
@@ -167,10 +223,10 @@ test("bishops move diagonally but cannot move through pieces", () => {
   const valid = move({ piece: "♗", from: [4, 4], to: [1, 1] });
   assert.equal(valid.destination.textContent, "♗");
 
-  const capture = move({ piece: "♝", from: [4, 4], to: [1, 1], target: "♙" });
+  const capture = move({ piece: "♝", from: [4, 4], to: [1, 1], target: "♙", openingMove: true });
   assert.equal(capture.destination.textContent, "♝");
 
-  const blocked = move({ piece: "♝", from: [4, 4], to: [1, 1], blockers: [[3, 3, "♟"]] });
+  const blocked = move({ piece: "♝", from: [4, 4], to: [1, 1], blockers: [[3, 3, "♟"]], openingMove: true });
   assert.equal(blocked.source.textContent, "♝");
   assert.equal(blocked.source.classList.contains("square--selected"), true);
 
@@ -180,7 +236,7 @@ test("bishops move diagonally but cannot move through pieces", () => {
 });
 
 test("rooks move in straight lines but cannot move through pieces", () => {
-  const valid = move({ piece: "♜", from: [4, 4], to: [4, 0] });
+  const valid = move({ piece: "♜", from: [4, 4], to: [4, 0], openingMove: true });
   assert.equal(valid.destination.textContent, "♜");
 
   const capture = move({ piece: "♖", from: [4, 4], to: [0, 4], target: "♟" });
@@ -190,7 +246,7 @@ test("rooks move in straight lines but cannot move through pieces", () => {
   assert.equal(blocked.source.textContent, "♖");
   assert.equal(blocked.source.classList.contains("square--selected"), true);
 
-  const invalid = move({ piece: "♜", from: [4, 4], to: [2, 2] });
+  const invalid = move({ piece: "♜", from: [4, 4], to: [2, 2], openingMove: true });
   assert.equal(invalid.source.textContent, "♜");
   assert.equal(invalid.source.classList.contains("square--selected"), true);
 });
@@ -198,7 +254,7 @@ test("rooks move in straight lines but cannot move through pieces", () => {
 test("queens combine rook and bishop movement and respect blocked paths", () => {
   const diagonal = move({ piece: "♕", from: [4, 4], to: [1, 1] });
   assert.equal(diagonal.destination.textContent, "♕");
-  const straight = move({ piece: "♛", from: [4, 4], to: [4, 0] });
+  const straight = move({ piece: "♛", from: [4, 4], to: [4, 0], openingMove: true });
   assert.equal(straight.destination.textContent, "♛");
   const capture = move({ piece: "♕", from: [4, 4], to: [4, 0], target: "♟" });
   assert.equal(capture.destination.textContent, "♕");
@@ -206,7 +262,7 @@ test("queens combine rook and bishop movement and respect blocked paths", () => 
   assert.equal(blocked.source.textContent, "♕");
   assert.equal(blocked.source.classList.contains("square--selected"), true);
 
-  const invalid = move({ piece: "♛", from: [4, 4], to: [2, 5] });
+  const invalid = move({ piece: "♛", from: [4, 4], to: [2, 5], openingMove: true });
   assert.equal(invalid.source.textContent, "♛");
   assert.equal(invalid.source.classList.contains("square--selected"), true);
 });
@@ -215,7 +271,7 @@ test("kings move exactly one square and can capture opposing pieces", () => {
   const valid = move({ piece: "♔", from: [4, 4], to: [5, 5], target: "♟" });
   assert.equal(valid.destination.textContent, "♔");
 
-  const invalid = move({ piece: "♚", from: [4, 4], to: [4, 6] });
+  const invalid = move({ piece: "♚", from: [4, 4], to: [4, 6], openingMove: true });
   assert.equal(invalid.source.textContent, "♚");
   assert.equal(invalid.source.classList.contains("square--selected"), true);
 });
