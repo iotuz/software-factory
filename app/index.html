@@ -60,6 +60,11 @@
     </main>
     <script>
       const board = document.querySelector(".chess-board");
+      const whitePieces = new Set(["♔", "♕", "♖", "♗", "♘", "♙"]);
+
+      function isWhitePiece(piece) {
+        return whitePieces.has(piece.trim());
+      }
 
       board.addEventListener("click", (event) => {
         const square = event.target.closest('[role="gridcell"]');
@@ -76,6 +81,13 @@
             selectedSquare.textContent = "";
             selectedSquare.classList.remove("square--selected");
           }
+          return;
+        }
+
+        if (selectedSquare && isWhitePiece(selectedSquare.textContent) !== isWhitePiece(square.textContent)) {
+          square.textContent = selectedSquare.textContent;
+          selectedSquare.textContent = "";
+          selectedSquare.classList.remove("square--selected");
           return;
         }
 

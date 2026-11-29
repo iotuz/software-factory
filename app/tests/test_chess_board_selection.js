@@ -88,3 +88,31 @@ test("clicking an empty square moves the selected piece and clears its selection
   assert.equal(pawn.classList.contains("square--selected"), false);
   assert.equal(emptySquare.classList.contains("square--selected"), false);
 });
+
+test("clicking an opposing piece captures it and clears the selection", () => {
+  const { click, createSquare } = createBoard();
+  const whitePawn = createSquare("♙");
+  const blackPawn = createSquare("♟");
+
+  click(whitePawn);
+  click(blackPawn);
+
+  assert.equal(whitePawn.textContent, "");
+  assert.equal(blackPawn.textContent, "♙");
+  assert.equal(whitePawn.classList.contains("square--selected"), false);
+  assert.equal(blackPawn.classList.contains("square--selected"), false);
+});
+
+test("clicking a friendly piece does not capture it", () => {
+  const { click, createSquare } = createBoard();
+  const whitePawn = createSquare("♙");
+  const whiteKnight = createSquare("♘");
+
+  click(whitePawn);
+  click(whiteKnight);
+
+  assert.equal(whitePawn.textContent, "♙");
+  assert.equal(whiteKnight.textContent, "♘");
+  assert.equal(whitePawn.classList.contains("square--selected"), false);
+  assert.equal(whiteKnight.classList.contains("square--selected"), true);
+});
