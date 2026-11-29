@@ -34,6 +34,7 @@
 
       .square--light { background: var(--light-square); }
       .square--dark { background: var(--dark-square); }
+      .square--selected { box-shadow: inset 0 0 0 0.35rem #f6e05e; }
 
       [role="gridcell"] {
         display: grid;
@@ -57,5 +58,26 @@
         <div class="square--dark" role="gridcell">♖</div><div class="square--light" role="gridcell">♘</div><div class="square--dark" role="gridcell">♗</div><div class="square--light" role="gridcell">♕</div><div class="square--dark" role="gridcell">♔</div><div class="square--light" role="gridcell">♗</div><div class="square--dark" role="gridcell">♘</div><div class="square--light" role="gridcell">♖</div>
       </div>
     </main>
+    <script>
+      const board = document.querySelector(".chess-board");
+
+      board.addEventListener("click", (event) => {
+        const square = event.target.closest('[role="gridcell"]');
+
+        if (!square || !board.contains(square) || !square.textContent.trim()) {
+          return;
+        }
+
+        const selectedSquare = board.querySelector(".square--selected");
+
+        if (selectedSquare === square) {
+          square.classList.remove("square--selected");
+          return;
+        }
+
+        selectedSquare?.classList.remove("square--selected");
+        square.classList.add("square--selected");
+      });
+    </script>
   </body>
 </html>
