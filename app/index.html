@@ -61,9 +61,83 @@
     <script>
       const board = document.querySelector(".chess-board");
       const whitePieces = new Set(["♔", "♕", "♖", "♗", "♘", "♙"]);
+      const pieceTypes = {
+        "♔": "king", "♕": "queen", "♖": "rook", "♗": "bishop", "♘": "knight", "♙": "pawn",
+        "♚": "king", "♛": "queen", "♜": "rook", "♝": "bishop", "♞": "knight", "♟": "pawn",
+      };
 
       function isWhitePiece(piece) {
         return whitePieces.has(piece.trim());
+      }
+
+      function hasClearPath(squares, fromIndex, toIndex, rowStep, columnStep) {
+        let row = Math.floor(fromIndex / 8) + rowStep;
+        let column = (fromIndex % 8) + columnStep;
+        const destinationRow = Math.floor(toIndex / 8);
+        const destinationColumn = toIndex % 8;
+
+        while (row !== destinationRow || column !== destinationColumn) {
+          if (squares[row * 8 + column].textContent.trim()) {
+            return false;
+          }
+          row += rowStep;
+          column += columnStep;
+        }
+        return true;
+      }
+
+      function isLegalMove(fromSquare, toSquare) {
+        const squares = Array.from(board.querySelectorAll('[role="gridcell"]'));
+        const fromIndex = squares.indexOf(fromSquare);
+        const toIndex = squares.indexOf(toSquare);
+        const piece = fromSquare.textContent.trim();
+        const target = toSquare.textContent.trim();
+
+        if (fromIndex < 0 || toIndex < 0 || !piece ||
+            (target && isWhitePiece(piece) === isWhitePiece(target))) {
+          return false;
+        }
+
+        const fromRow = Math.floor(fromIndex / 8);
+        const fromColumn = fromIndex % 8;
+        const rowChange = Math.floor(toIndex / 8) - fromRow;
+        const columnChange = (toIndex % 8) - fromColumn;
+        const absoluteRowChange = Math.abs(rowChange);
+        const absoluteColumnChange = Math.abs(columnChange);
+        const type = pieceTypes[piece];
+
+        if (type === "pawn") {
+          const forward = isWhitePiece(piece) ? -1 : 1;
+          return (!target && rowChange === forward && columnChange === 0) ||
+            (target && rowChange === forward && absoluteColumnChange === 1);
+        }
+
+        if (type === "knight") {
+          return (absoluteRowChange === 2 && absoluteColumnChange === 1) ||
+            (absoluteRowChange === 1 && absoluteColumnChange === 2);
+        }
+
+        if (type === "king") {
+          return absoluteRowChange <= 1 && absoluteColumnChange <= 1 &&
+            (absoluteRowChange !== 0 || absoluteColumnChange !== 0);
+        }
+
+        const isStraight = (absoluteRowChange === 0) !== (absoluteColumnChange === 0);
+        const isDiagonal = absoluteRowChange === absoluteColumnChange && absoluteRowChange !== 0;
+        const movesLikePiece = type === "rook" ? isStraight :
+          type === "bishop" ? isDiagonal : isStraight || isDiagonal;
+
+        if (!movesLikePiece) {
+          return false;
+        }
+
+        return hasClearPath(
+          squares,
+          fromIndex,
+          toIndex,
+          Math.sign(rowChange),
+          Math.sign(columnChange),
+        );
       }
 
       board.addEventListener("click", (event) => {
@@ -75,16 +149,7 @@
 
         const selectedSquare = board.querySelector(".square--selected");
 
-        if (!square.textContent.trim()) {
-          if (selectedSquare) {
-            square.textContent = selectedSquare.textContent;
-            selectedSquare.textContent = "";
-            selectedSquare.classList.remove("square--selected");
-          }
-          return;
-        }
-
-        if (selectedSquare && isWhitePiece(selectedSquare.textContent) !== isWhitePiece(square.textContent)) {
+        if (selectedSquare && selectedSquare !== square && isLegalMove(selectedSquare, square)) {
           square.textContent = selectedSquare.textContent;
           selectedSquare.textContent = "";
           selectedSquare.classList.remove("square--selected");
@@ -96,8 +161,9 @@
           return;
         }
 
-        selectedSquare?.classList.remove("square--selected");
-        square.classList.add("square--selected");
+        if (!selectedSquare && square.textContent.trim()) {
+          square.classList.add("square--selected");
+        }
       });
     </script>
   </body>
