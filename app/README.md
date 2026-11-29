@@ -4,4 +4,10 @@ This folder contains the built example produced by factory tasks. Keep factory i
 
 ## Manual verification
 
-Open `index.html` in a browser. The page should display: **Hello from the exam factory!**
+Open `index.html` in a browser. The page should display an empty 8×8 chess board with alternating light and dark squares.
+
+To run the board structure test:
+
+```bash
+python3 -m unittest app.tests.test_chess_board
+```
