@@ -64,11 +64,20 @@
       board.addEventListener("click", (event) => {
         const square = event.target.closest('[role="gridcell"]');
 
-        if (!square || !board.contains(square) || !square.textContent.trim()) {
+        if (!square || !board.contains(square)) {
           return;
         }
 
         const selectedSquare = board.querySelector(".square--selected");
+
+        if (!square.textContent.trim()) {
+          if (selectedSquare) {
+            square.textContent = selectedSquare.textContent;
+            selectedSquare.textContent = "";
+            selectedSquare.classList.remove("square--selected");
+          }
+          return;
+        }
 
         if (selectedSquare === square) {
           square.classList.remove("square--selected");
