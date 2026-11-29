@@ -3,11 +3,52 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Exam Factory Example</title>
+    <title>Chess Board</title>
+    <style>
+      :root {
+        --light-square: #f0d9b5;
+        --dark-square: #b58863;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        display: grid;
+        min-height: 100vh;
+        margin: 0;
+        place-items: center;
+        background: #f7f7f7;
+        font-family: system-ui, sans-serif;
+      }
+
+      main { width: min(90vmin, 42rem); }
+      h1 { margin: 0 0 1rem; text-align: center; }
+
+      .chess-board {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        aspect-ratio: 1;
+        width: 100%;
+        border: 0.5rem solid #3b2a20;
+      }
+
+      .square--light { background: var(--light-square); }
+      .square--dark { background: var(--dark-square); }
+    </style>
   </head>
   <body>
     <main>
-      <h1>Hello from the exam factory!</h1>
+      <h1>Chess Board</h1>
+      <div class="chess-board" role="grid" aria-label="Empty chess board">
+        <div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div>
+        <div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div>
+        <div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div>
+        <div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div>
+        <div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div>
+        <div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div>
+        <div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div>
+        <div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div><div class="square--dark" role="gridcell"></div><div class="square--light" role="gridcell"></div>
+      </div>
     </main>
   </body>
 </html>
