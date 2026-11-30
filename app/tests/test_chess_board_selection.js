@@ -356,6 +356,28 @@ test("the turn status reports when the active player is in check", () => {
   assert.equal(turnStatus.textContent, "White to move — White is in check");
 });
 
+test("a move that checkmates ends the game and prevents further moves", () => {
+  const { click, square, turnStatus } = createBoard();
+  const whiteKing = square(2, 5);
+  const whiteQueen = square(2, 6);
+  const blackKing = square(0, 7);
+  whiteKing.textContent = "♔";
+  whiteQueen.textContent = "♕";
+  blackKing.textContent = "♚";
+
+  click(whiteQueen);
+  click(square(1, 6));
+
+  assert.equal(square(1, 6).textContent, "♕");
+  assert.equal(turnStatus.textContent, "Checkmate — White wins");
+
+  click(blackKing);
+  click(square(1, 7));
+  assert.equal(blackKing.textContent, "♚");
+  assert.equal(square(1, 7).textContent, "");
+  assert.equal(blackKing.classList.contains("square--selected"), false);
+});
+
 test("clicking an empty square without a selection does not select it", () => {
   const { click, square } = createBoard();
   const emptySquare = square(4, 4);
