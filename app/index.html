@@ -64,6 +64,7 @@
       const board = document.querySelector(".chess-board");
       const turnStatus = document.querySelector("#turn-status");
       let activeColor = "white";
+      let gameOver = false;
       const whitePieces = new Set(["♔", "♕", "♖", "♗", "♘", "♙"]);
       const pieceTypes = {
         "♔": "king", "♕": "queen", "♖": "rook", "♗": "bishop", "♘": "knight", "♙": "pawn",
@@ -81,11 +82,18 @@
       function updateTurnStatus() {
         const player = activeColor === "white" ? "White" : "Black";
         const squares = Array.from(board.querySelectorAll('[role="gridcell"]'));
+        if (gameOver) {
+          const winner = activeColor === "white" ? "Black" : "White";
+          turnStatus.textContent = `Checkmate — ${winner} wins`;
+          return;
+        }
         turnStatus.textContent = `${player} to move${isKingInCheck(squares, activeColor) ? ` — ${player} is in check` : ""}`;
       }
 
       function switchTurn() {
         activeColor = activeColor === "white" ? "black" : "white";
+        const squares = Array.from(board.querySelectorAll('[role="gridcell"]'));
+        gameOver = isKingInCheck(squares, activeColor) && !hasLegalMoves(squares, activeColor);
         updateTurnStatus();
       }
 
@@ -215,16 +223,34 @@
         );
       }
 
-      function leavesOwnKingInCheck(fromSquare, toSquare, squares) {
+      function leavesOwnKingInCheck(fromSquare, toSquare, squares, color = activeColor) {
         const fromIndex = squares.indexOf(fromSquare);
         const toIndex = squares.indexOf(toSquare);
         const simulatedSquares = squares.map((square) => ({ textContent: square.textContent }));
         simulatedSquares[toIndex].textContent = simulatedSquares[fromIndex].textContent;
         simulatedSquares[fromIndex].textContent = "";
-        return isKingInCheck(simulatedSquares, activeColor);
+        return isKingInCheck(simulatedSquares, color);
+      }
+
+      function hasLegalMoves(squares, color) {
+        return squares.some((fromSquare) => {
+          const piece = fromSquare.textContent.trim();
+          if (!piece || (isWhitePiece(piece) ? "white" : "black") !== color) {
+            return false;
+          }
+
+          return squares.some((toSquare) =>
+            isLegalMove(fromSquare, toSquare, squares) &&
+            !leavesOwnKingInCheck(fromSquare, toSquare, squares, color),
+          );
+        });
       }
 
       board.addEventListener("click", (event) => {
+        if (gameOver) {
+          return;
+        }
+
         const square = event.target.closest('[role="gridcell"]');
 
         if (!square || !board.contains(square)) {
