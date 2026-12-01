@@ -7,6 +7,7 @@ class BoardParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.in_board = False
+        self.board_attributes = {}
         self.div_depth = 0
         self.squares = []
         self.current_square = None
@@ -15,8 +16,13 @@ class BoardParser(HTMLParser):
         attributes = dict(attrs)
         if tag == "div" and attributes.get("class") == "chess-board":
             self.in_board = True
+            self.board_attributes = attributes
         elif tag == "div" and self.in_board and self.div_depth == 1:
-            self.current_square = {"class": attributes.get("class"), "piece": ""}
+            self.current_square = {
+                "class": attributes.get("class"),
+                "role": attributes.get("role"),
+                "piece": "",
+            }
             self.squares.append(self.current_square)
         if tag == "div":
             self.div_depth += 1
@@ -47,6 +53,14 @@ class ChessBoardTest(unittest.TestCase):
             for column in range(8)
         ]
         self.assertEqual(expected, [square["class"] for square in parser.squares])
+
+    def test_board_exposes_grid_semantics(self):
+        html = (Path(__file__).parents[1] / "index.html").read_text()
+        parser = BoardParser()
+        parser.feed(html)
+
+        self.assertEqual("grid", parser.board_attributes["role"])
+        self.assertEqual(64, sum(square["role"] == "gridcell" for square in parser.squares))
 
     def test_board_has_standard_initial_piece_setup(self):
         html = (Path(__file__).parents[1] / "index.html").read_text()
