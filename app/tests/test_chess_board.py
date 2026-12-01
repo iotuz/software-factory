@@ -62,6 +62,13 @@ class ChessBoardTest(unittest.TestCase):
         self.assertEqual("grid", parser.board_attributes["role"])
         self.assertEqual(64, sum(square["role"] == "gridcell" for square in parser.squares))
 
+    def test_board_has_standard_starting_position_accessibility_label(self):
+        html = (Path(__file__).parents[1] / "index.html").read_text()
+        parser = BoardParser()
+        parser.feed(html)
+
+        self.assertEqual("Chess board in the standard starting position", parser.board_attributes["aria-label"])
+
     def test_board_has_standard_initial_piece_setup(self):
         html = (Path(__file__).parents[1] / "index.html").read_text()
         parser = BoardParser()
