@@ -24,6 +24,7 @@
       main { width: min(90vmin, 42rem); }
       h1 { margin: 0 0 1rem; text-align: center; }
       .turn-status { margin: 0 0 1rem; text-align: center; }
+      .move-instructions { margin: 1rem 0 0; text-align: center; }
 
       .chess-board {
         display: grid;
@@ -59,6 +60,7 @@
         <div class="square--light" role="gridcell">♙</div><div class="square--dark" role="gridcell">♙</div><div class="square--light" role="gridcell">♙</div><div class="square--dark" role="gridcell">♙</div><div class="square--light" role="gridcell">♙</div><div class="square--dark" role="gridcell">♙</div><div class="square--light" role="gridcell">♙</div><div class="square--dark" role="gridcell">♙</div>
         <div class="square--dark" role="gridcell">♖</div><div class="square--light" role="gridcell">♘</div><div class="square--dark" role="gridcell">♗</div><div class="square--light" role="gridcell">♕</div><div class="square--dark" role="gridcell">♔</div><div class="square--light" role="gridcell">♗</div><div class="square--dark" role="gridcell">♘</div><div class="square--light" role="gridcell">♖</div>
       </div>
+      <p class="move-instructions">Click a piece, then click a highlighted square to move it.</p>
     </main>
     <script>
       const board = document.querySelector(".chess-board");
