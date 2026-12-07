@@ -1,5 +1,9 @@
 # Architecture
 
+![Architecture diagram](software-factory-architecture.png)
+
+The delivery-ready diagram is available as both [PNG](software-factory-architecture.png) and [SVG](software-factory-architecture.svg). It includes Basic A, Basic B and the implemented Advanced verification step.
+
 ```mermaid
 flowchart LR
   GH[GitHub: issues, labels, comments, PRs] <-->|scheduled reads / writes| N[n8n: orchestration and AI refinement]
