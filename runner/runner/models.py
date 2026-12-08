@@ -24,3 +24,5 @@ class RunResult(BaseModel):
     status: RunStatus
     message: str
     pull_request_url: str | None = None
+    flagged: bool = False
+    verification_summary: str | None = None
