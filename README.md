@@ -4,7 +4,7 @@ An exam-ready prototype of a human-controlled software factory. GitHub Issues ho
 
 ## What is included
 
-- `workflows/` — inactive n8n workflow exports for the four required flows.
+- `workflows/` — inactive n8n workflow exports for the five factory flows.
 - `runner/` — a small HTTP service that starts one Codex run at a time and reports `done`, `question`, or `stuck`.
 - `docs/` — architecture, issue-state rules, specification template, AI refinement prompt, and safety decisions for the report.
 - `app/` — the deliberately small product area that factory tasks will change.
