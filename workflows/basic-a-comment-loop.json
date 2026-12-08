@@ -1,0 +1,191 @@
+{
+  "name": "Factory — Basic A — Re-refine Comments",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a4f00001-0000-4000-8000-000000000000",
+      "name": "Manual test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, -120]
+    },
+    {
+      "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 5}]}},
+      "id": "a4f00001-0000-4000-8000-000000000001",
+      "name": "Every five minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 40]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "repository",
+        "operation": "getIssues",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "returnAll": true,
+        "getRepositoryIssuesFilters": {"state": "open"}
+      },
+      "id": "a4f00001-0000-4000-8000-000000000002",
+      "name": "Fetch open GitHub issues",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Look only at a user-authored issue waiting for human review. One at a time.\nconst issues = $input.all().map((item) => item.json).filter((issue) => !issue.pull_request);\nif (issues.some((issue) => issue.labels.some((label) => label.name === 'Refining'))) return [];\nconst ready = issues\n  .filter((issue) => issue.user?.login === 'iotuz')\n  .filter((issue) => issue.labels.some((label) => label.name === 'Ready for approval'))\n  .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));\nif (!ready.length) return [];\nconst issue = ready[0];\nreturn [{ json: { issue_number: issue.number, title: issue.title, body: issue.body || '' } }];"
+      },
+      "id": "a4f00001-0000-4000-8000-000000000003",
+      "name": "Select one issue awaiting reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.github.com/repos/iotuz/software-factory/issues/{{$json.issue_number}}/comments",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubOAuth2Api",
+        "options": {}
+      },
+      "id": "a4f00001-0000-4000-8000-000000000004",
+      "name": "Fetch issue comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const comments = $input.all().map((item) => item.json).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));\nconst isFactoryComment = (comment) => /(^|\\n)## AI refinement|<!-- factory:/.test(comment.body || '');\nconst factoryComments = comments.filter(isFactoryComment);\nconst humanComments = comments.filter((comment) => comment.user?.login === 'iotuz' && !isFactoryComment(comment));\nconst lastFactory = factoryComments.at(-1);\nconst lastHuman = humanComments.at(-1);\nif (!lastFactory || !lastHuman || new Date(lastHuman.created_at) <= new Date(lastFactory.created_at)) return [];\nconst issue = $node['Select one issue awaiting reply'].json;\nconst discussion = comments.slice(-12).map((comment) => `${comment.user?.login || 'unknown'}: ${comment.body}`).join('\\n\\n---\\n\\n');\nreturn [{ json: { issue_number: issue.issue_number, title: issue.title, body: issue.body, discussion, human_answer: lastHuman.body } }];"
+      },
+      "id": "a4f00001-0000-4000-8000-000000000005",
+      "name": "Select new human clarification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 0]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "edit",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "issueNumber": "={{ $json.issue_number }}",
+        "editFields": {"labels": [{"label": "Refining"}]}
+      },
+      "id": "a4f00001-0000-4000-8000-000000000006",
+      "name": "Mark issue Refining",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [1200, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $node['Select new human clarification'].json }];"
+      },
+      "id": "a4f00001-0000-4000-8000-000000000007",
+      "name": "Restore clarification context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1440, 0]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "complete",
+        "chatModel": "gpt-4o-mini",
+        "prompt": {
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are the specification editor in a human-controlled software factory. Update the specification with the human's latest clarification and the preceding issue discussion. Preserve intent and do not invent requirements. Use these exact Markdown headings: Goal, Why, Scope, Constraints, Acceptance criteria, Open questions. Return Markdown only. You advise; a human alone approves work."
+            },
+            {
+              "role": "user",
+              "content": "=Title: {{$json.title}}\\n\\nOriginal task:\\n{{$json.body}}\\n\\nHuman's latest clarification:\\n{{$json.human_answer}}\\n\\nDiscussion:\\n{{$json.discussion}}"
+            }
+          ]
+        },
+        "options": {},
+        "simplifyOutput": true
+      },
+      "id": "a4f00001-0000-4000-8000-000000000008",
+      "name": "OpenAI re-refinement",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1,
+      "position": [1680, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const refinement = $json.message?.content ?? $json.message ?? $json.text ?? '';\nif (!String(refinement).trim()) throw new Error('OpenAI returned no revised specification.');\nreturn [{ json: { issue_number: $node['Restore clarification context'].json.issue_number, refinement: String(refinement).trim() } }];"
+      },
+      "id": "a4f00001-0000-4000-8000-000000000009",
+      "name": "Prepare revised comment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1920, 0]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "createComment",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "issueNumber": "={{ $json.issue_number }}",
+        "body": "=## AI refinement\\n\\n{{$json.refinement}}\\n\\n---\\nA human must review this revised specification. Move the issue to `Approved` only when it is ready for the runner."
+      },
+      "id": "a4f00001-0000-4000-8000-000000000010",
+      "name": "Comment revised refinement",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [2160, 0]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "edit",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "issueNumber": "={{ $node['Prepare revised comment'].json.issue_number }}",
+        "editFields": {"labels": [{"label": "Ready for approval"}]}
+      },
+      "id": "a4f00001-0000-4000-8000-000000000011",
+      "name": "Mark issue Ready for approval",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [2400, 0]
+    },
+    {
+      "parameters": {"content": "A human comment is the trigger. This workflow detects a comment newer than the last AI refinement, automatically changes `Ready for approval` to `Refining`, incorporates the answer, posts a revised specification, and returns the issue to `Ready for approval`. It never assigns `Approved`.", "height": 160, "width": 550},
+      "id": "a4f00001-0000-4000-8000-000000000012",
+      "name": "How the comment loop works",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [940, -190]
+    }
+  ],
+  "connections": {
+    "Manual test": {"main": [[{"node": "Fetch open GitHub issues", "type": "main", "index": 0}]]},
+    "Every five minutes": {"main": [[{"node": "Fetch open GitHub issues", "type": "main", "index": 0}]]},
+    "Fetch open GitHub issues": {"main": [[{"node": "Select one issue awaiting reply", "type": "main", "index": 0}]]},
+    "Select one issue awaiting reply": {"main": [[{"node": "Fetch issue comments", "type": "main", "index": 0}]]},
+    "Fetch issue comments": {"main": [[{"node": "Select new human clarification", "type": "main", "index": 0}]]},
+    "Select new human clarification": {"main": [[{"node": "Mark issue Refining", "type": "main", "index": 0}]]},
+    "Mark issue Refining": {"main": [[{"node": "Restore clarification context", "type": "main", "index": 0}]]},
+    "Restore clarification context": {"main": [[{"node": "OpenAI re-refinement", "type": "main", "index": 0}]]},
+    "OpenAI re-refinement": {"main": [[{"node": "Prepare revised comment", "type": "main", "index": 0}]]},
+    "Prepare revised comment": {"main": [[{"node": "Comment revised refinement", "type": "main", "index": 0}]]},
+    "Comment revised refinement": {"main": [[{"node": "Mark issue Ready for approval", "type": "main", "index": 0}]]}
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "versionId": "a4f00001-0000-4000-8000-000000000000",
+  "meta": {"templateCredsSetupCompleted": false},
+  "tags": []
+}

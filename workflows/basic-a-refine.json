@@ -2,45 +2,150 @@
   "name": "Factory — Basic A — Refine Ideas",
   "nodes": [
     {
+      "parameters": {},
+      "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210000",
+      "name": "Manual test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, -120]
+    },
+    {
       "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 5}]}},
       "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210001",
       "name": "Every five minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 0]
+      "position": [0, 40]
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "=https://api.github.com/repos/{{$env.FACTORY_REPOSITORY}}/issues?state=open&labels=Ideas&per_page=100",
-        "sendHeaders": true,
-        "headerParameters": {"parameters": [{"name": "Authorization", "value": "={{ 'Bearer ' + $env.GITHUB_TOKEN }}"}, {"name": "Accept", "value": "application/vnd.github+json"}]},
-        "options": {}
+        "authentication": "oAuth2",
+        "resource": "repository",
+        "operation": "getIssues",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "returnAll": true,
+        "getRepositoryIssuesFilters": {"state": "open"}
       },
       "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210002",
-      "name": "Fetch Ideas from GitHub",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [220, 0]
+      "name": "Fetch open GitHub issues",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [240, 0]
     },
     {
-      "parameters": {"jsCode": "const issues = Array.isArray($json) ? $json : ($json.data ?? []);\nreturn issues.filter(issue => !issue.pull_request).map(issue => ({ json: { issue_number: issue.number, title: issue.title, body: issue.body ?? '', prompt: `You are the specification editor in a human-controlled software factory. Rewrite this rough GitHub issue using these exact headings: Goal, Why, Scope, Constraints, Acceptance criteria, Open questions. Do not invent requirements. You advise; a human alone approves. Return Markdown only.\\n\\nTitle: ${issue.title}\\nBody: ${issue.body ?? ''}` } }));"},
+      "parameters": {
+        "jsCode": "// Basic A guard: refine only one user-authored Idea while no task is already refining.\nconst issues = $input.all().map((item) => item.json).filter((issue) => !issue.pull_request);\nif (issues.some((issue) => issue.labels.some((label) => label.name === 'Refining'))) return [];\n\nconst ideas = issues\n  .filter((issue) => issue.user?.login === 'iotuz')\n  .filter((issue) => issue.labels.some((label) => label.name === 'Ideas'))\n  .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));\nif (!ideas.length) return [];\n\nconst issue = ideas[0];\nconst refiningLabels = issue.labels.map((label) => label.name).filter((name) => name !== 'Ideas');\nif (!refiningLabels.includes('Refining')) refiningLabels.push('Refining');\nreturn [{ json: { issue_number: issue.number, title: issue.title, body: issue.body || '', refining_labels: refiningLabels } }];"
+      },
       "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210003",
-      "name": "Build refinement prompts",
+      "name": "Select one Idea",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [460, 0]
+      "position": [480, 0]
     },
     {
-      "parameters": {"content": "CONFIGURE IN N8N UI:\n1. Send `prompt` to an OpenAI Chat Model using docs/refinement-prompt.md.\n2. Post the Markdown output as a GitHub issue comment.\n3. Replace label Ideas with Ready for approval.\n4. Preserve issue_number through each node.", "height": 180, "width": 400},
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "edit",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "issueNumber": "={{ $json.issue_number }}",
+        "editFields": {"labels": "={{ $json.refining_labels.map((name) => ({ label: name })) }}"}
+      },
       "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210004",
-      "name": "Configure AI and GitHub writes",
+      "name": "Mark issue Refining",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "complete",
+        "chatModel": "gpt-4o-mini",
+        "prompt": {
+          "messages": [
+            {
+              "role": "system",
+              "content": "You are the specification editor in a human-controlled software factory. Rewrite a rough GitHub issue into a clear implementation specification. Use these exact Markdown headings: Goal, Why, Scope, Constraints, Acceptance criteria, Open questions. Do not invent requirements. Keep open questions concise and ask only what is necessary. You advise; a human alone approves work."
+            },
+            {
+              "role": "user",
+              "content": "=Title: {{$node['Select one Idea'].json.title}}\\n\\nOriginal task:\\n{{$node['Select one Idea'].json.body}}"
+            }
+          ]
+        },
+        "options": {},
+        "simplifyOutput": true
+      },
+      "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210005",
+      "name": "OpenAI refinement",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1.1,
+      "position": [960, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const refinement = $json.message?.content ?? $json.message ?? $json.text ?? '';\nif (!String(refinement).trim()) throw new Error('OpenAI returned no refinement text.');\nconst source = $node['Select one Idea'].json;\nreturn [{ json: { issue_number: source.issue_number, refinement: String(refinement).trim() } }];"
+      },
+      "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210006",
+      "name": "Prepare refinement comment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 0]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "createComment",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "issueNumber": "={{ $json.issue_number }}",
+        "body": "=## AI refinement\\n\\n{{$json.refinement}}\\n\\n---\\nA human must review this specification. Move the issue to `Approved` only when it is ready for the runner."
+      },
+      "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210007",
+      "name": "Comment refinement on issue",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [1440, 0]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "edit",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "issueNumber": "={{ $node['Prepare refinement comment'].json.issue_number }}",
+        "editFields": {"labels": [{"label": "Ready for approval"}]}
+      },
+      "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210008",
+      "name": "Mark issue Ready for approval",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [1680, 0]
+    },
+    {
+      "parameters": {"content": "Basic A refinement flow. It handles one `Ideas` issue created by `iotuz`, moves it to `Refining`, asks OpenAI for a structured specification, posts the result, and moves it to `Ready for approval`. It never assigns `Approved` itself.", "height": 160, "width": 520},
+      "id": "d4e67e12-0ce9-4f6e-b91a-7f4bf0210009",
+      "name": "How this workflow works",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [700, -90]
+      "position": [700, -190]
     }
   ],
-  "connections": {"Every five minutes": {"main": [[{"node": "Fetch Ideas from GitHub", "type": "main", "index": 0}]]}, "Fetch Ideas from GitHub": {"main": [[{"node": "Build refinement prompts", "type": "main", "index": 0}]]}},
+  "connections": {
+    "Manual test": {"main": [[{"node": "Fetch open GitHub issues", "type": "main", "index": 0}]]},
+    "Every five minutes": {"main": [[{"node": "Fetch open GitHub issues", "type": "main", "index": 0}]]},
+    "Fetch open GitHub issues": {"main": [[{"node": "Select one Idea", "type": "main", "index": 0}]]},
+    "Select one Idea": {"main": [[{"node": "Mark issue Refining", "type": "main", "index": 0}]]},
+    "Mark issue Refining": {"main": [[{"node": "OpenAI refinement", "type": "main", "index": 0}]]},
+    "OpenAI refinement": {"main": [[{"node": "Prepare refinement comment", "type": "main", "index": 0}]]},
+    "Prepare refinement comment": {"main": [[{"node": "Comment refinement on issue", "type": "main", "index": 0}]]},
+    "Comment refinement on issue": {"main": [[{"node": "Mark issue Ready for approval", "type": "main", "index": 0}]]}
+  },
   "pinData": {},
   "active": false,
   "settings": {"executionOrder": "v1"},
