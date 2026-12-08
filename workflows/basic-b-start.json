@@ -2,31 +2,112 @@
   "name": "Factory — Basic B — Start Approved Task",
   "nodes": [
     {
+      "parameters": {},
+      "id": "a1010001-0000-4000-8000-000000000000",
+      "name": "Manual test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, -120]
+    },
+    {
       "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 2}]}},
       "id": "a1010001-0000-4000-8000-000000000001",
       "name": "Every two minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 0]
+      "position": [0, 40]
     },
     {
-      "parameters": {"jsCode": "// Replace this node with a GitHub Issues query for labels=Approved and labels=Building.\n// Guard: if any Building issue exists, return []. Otherwise return exactly the oldest Approved issue.\nreturn [];"},
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "repository",
+        "operation": "getIssues",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "returnAll": true,
+        "getRepositoryIssuesFilters": {"state": "open"}
+      },
       "id": "a1010001-0000-4000-8000-000000000002",
-      "name": "Select one approved issue",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "name": "Fetch open GitHub issues",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
       "position": [240, 0]
     },
     {
-      "parameters": {"content": "CONFIGURE IN N8N UI:\nQuery GitHub first: if no Building issue exists, select one Approved issue, replace its state label with Building, then POST {issue_number,title,specification} to {{$env.FACTORY_RUNNER_URL}}/runs. Store returned run_id in a GitHub comment, e.g. `Factory run: <id>`.", "height": 170, "width": 440},
+      "parameters": {
+        "jsCode": "// Basic B safety guard: one task at a time, and only tasks opened by the repository owner.\nconst issues = $input.all().map((item) => item.json).filter((issue) => !issue.pull_request);\nconst hasBuildingTask = issues.some((issue) => issue.labels.some((label) => label.name === 'Building'));\nif (hasBuildingTask) return [];\n\nconst approved = issues\n  .filter((issue) => issue.user?.login === 'iotuz')\n  .filter((issue) => issue.labels.some((label) => label.name === 'Approved'))\n  .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));\nif (!approved.length) return [];\n\nconst issue = approved[0];\nconst nextLabels = issue.labels.map((label) => label.name).filter((name) => name !== 'Approved');\nif (!nextLabels.includes('Building')) nextLabels.push('Building');\nreturn [{ json: { issue_number: issue.number, title: issue.title, specification: (issue.body || issue.title).trim(), next_labels: nextLabels } }];"
+      },
       "id": "a1010001-0000-4000-8000-000000000003",
-      "name": "Configure GitHub and runner writes",
+      "name": "Select one approved issue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "edit",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "issueNumber": "={{ $json.issue_number }}",
+        "editFields": {"labels": "={{ $json.next_labels.map((name) => ({ label: name })) }}"}
+      },
+      "id": "a1010001-0000-4000-8000-000000000004",
+      "name": "Mark issue Building",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8080/runs",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ issue_number: $node['Select one approved issue'].json.issue_number, title: $node['Select one approved issue'].json.title, specification: $node['Select one approved issue'].json.specification }) }}",
+        "options": {}
+      },
+      "id": "a1010001-0000-4000-8000-000000000005",
+      "name": "Start runner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 0]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "issue",
+        "operation": "createComment",
+        "owner": {"mode": "name", "value": "iotuz"},
+        "repository": {"mode": "name", "value": "software-factory"},
+        "issueNumber": "={{ $node['Select one approved issue'].json.issue_number }}",
+        "body": "=Factory run: {{$json.run_id}}\\n\\nRunner accepted task."
+      },
+      "id": "a1010001-0000-4000-8000-000000000006",
+      "name": "Store runner ID on issue",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [1200, 0]
+    },
+    {
+      "parameters": {"content": "Basic B start flow. It keeps the human in charge: it starts only one issue authored by `iotuz`, moves `Approved` to `Building`, then sends the approved specification to the local runner. The runner—not n8n—uses Codex CLI, pushes the branch and opens the pull request.", "height": 160, "width": 520},
+      "id": "a1010001-0000-4000-8000-000000000007",
+      "name": "How this workflow works",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [480, -90]
+      "position": [455, -190]
     }
   ],
-  "connections": {"Every two minutes": {"main": [[{"node": "Select one approved issue", "type": "main", "index": 0}]]}},
+  "connections": {
+    "Manual test": {"main": [[{"node": "Fetch open GitHub issues", "type": "main", "index": 0}]]},
+    "Every two minutes": {"main": [[{"node": "Fetch open GitHub issues", "type": "main", "index": 0}]]},
+    "Fetch open GitHub issues": {"main": [[{"node": "Select one approved issue", "type": "main", "index": 0}]]},
+    "Select one approved issue": {"main": [[{"node": "Mark issue Building", "type": "main", "index": 0}]]},
+    "Mark issue Building": {"main": [[{"node": "Start runner", "type": "main", "index": 0}]]},
+    "Start runner": {"main": [[{"node": "Store runner ID on issue", "type": "main", "index": 0}]]}
+  },
   "pinData": {},
   "active": false,
   "settings": {"executionOrder": "v1"},

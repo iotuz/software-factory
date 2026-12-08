@@ -1,28 +1,18 @@
 {
   "name": "Factory — Track Pull Requests",
   "nodes": [
-    {
-      "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 5}]}},
-      "id": "c3030001-0000-4000-8000-000000000001",
-      "name": "Every five minutes",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [0, 0]
-    },
-    {
-      "parameters": {"content": "CONFIGURE IN N8N UI:\nList open PRs whose head branch matches issue-N. Find the linked issue N. If the issue is Building, change it to Your QA and add the PR URL. On a later poll, move to Done only if the PR is merged or its issue is closed. A closed-unmerged PR must be noted for human follow-up, never treated as merged.", "height": 185, "width": 490},
-      "id": "c3030001-0000-4000-8000-000000000002",
-      "name": "Configure PR tracking",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [240, -100]
-    }
+    {"parameters": {}, "id": "c3030001-0000-4000-8000-000000000000", "name": "Manual test", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, -120]},
+    {"parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 5}]}}, "id": "c3030001-0000-4000-8000-000000000001", "name": "Every five minutes", "type": "n8n-nodes-base.scheduleTrigger", "typeVersion": 1.2, "position": [0, 40]},
+    {"parameters": {"authentication": "oAuth2", "resource": "repository", "operation": "getIssues", "owner": {"mode": "name", "value": "iotuz"}, "repository": {"mode": "name", "value": "software-factory"}, "returnAll": true, "getRepositoryIssuesFilters": {"state": "all"}}, "id": "c3030001-0000-4000-8000-000000000002", "name": "Fetch open GitHub issues", "type": "n8n-nodes-base.github", "typeVersion": 1, "position": [240, 0]},
+    {"parameters": {"jsCode": "// Only the reviewed task is eligible, never an arbitrary merged PR.\n// Prefer the most recently updated task, so old closed QA history never blocks new work.\nconst issues = $input.all().map((item) => item.json).filter((issue) => !issue.pull_request);\nconst qa = issues.filter((issue) => issue.user?.login === 'iotuz').filter((issue) => issue.labels.some((label) => label.name === 'Your QA')).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));\nif (!qa.length) return [];\nconst issue = qa[0];\nreturn [{ json: { issue_number: issue.number, current_labels: issue.labels.map((label) => label.name) } }];"}, "id": "c3030001-0000-4000-8000-000000000003", "name": "Select one issue in Your QA", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [480, 0]},
+    {"parameters": {"url": "=https://api.github.com/repos/iotuz/software-factory/pulls?state=all&head=iotuz:issue-{{$json.issue_number}}&per_page=100", "authentication": "predefinedCredentialType", "nodeCredentialType": "githubOAuth2Api", "options": {}}, "id": "c3030001-0000-4000-8000-000000000004", "name": "Find pull request link on issue", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [720, 0]},
+    {"parameters": {"jsCode": "const issue = $node['Select one issue in Your QA'].json;\nconst expectedBranch = `issue-${issue.issue_number}`;\nconst pullRequests = $input.all().flatMap((item) => Array.isArray(item.json) ? item.json : [item.json]);\nconst pullRequest = pullRequests.find((pr) => pr.head?.ref === expectedBranch);\nif (!pullRequest?.merged_at) return [];\nconst labels = issue.current_labels.filter((name) => name !== 'Your QA');\nif (!labels.includes('Done')) labels.push('Done');\nreturn [{ json: { issue_number: issue.issue_number, pull_request_url: pullRequest.html_url, labels } }];"}, "id": "c3030001-0000-4000-8000-000000000005", "name": "Read linked pull request", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [960, 0]},
+    {"parameters": {"url": "=https://api.github.com/repos/iotuz/software-factory/pulls/{{$json.pull_number}}", "authentication": "predefinedCredentialType", "nodeCredentialType": "githubOAuth2Api", "options": {}}, "id": "c3030001-0000-4000-8000-000000000009", "name": "Get pull request details", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1200, 0]},
+    {"parameters": {"jsCode": "if (!$json.merged_at) return [];\nconst issue = $node['Read linked pull request'].json;\nconst labels = issue.current_labels.filter((name) => name !== 'Your QA');\nif (!labels.includes('Done')) labels.push('Done');\nreturn [{ json: { issue_number: issue.issue_number, pull_request_url: $json.html_url, labels } }];"}, "id": "c3030001-0000-4000-8000-000000000010", "name": "Confirm merged pull request", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1440, 0]},
+    {"parameters": {"authentication": "oAuth2", "resource": "issue", "operation": "createComment", "owner": {"mode": "name", "value": "iotuz"}, "repository": {"mode": "name", "value": "software-factory"}, "issueNumber": "={{ $json.issue_number }}", "body": "=## Factory completion\\n\\nThe reviewed pull request was merged: {{$json.pull_request_url}}"}, "id": "c3030001-0000-4000-8000-000000000006", "name": "Comment merged PR", "type": "n8n-nodes-base.github", "typeVersion": 1, "position": [1200, 0]},
+    {"parameters": {"authentication": "oAuth2", "resource": "issue", "operation": "edit", "owner": {"mode": "name", "value": "iotuz"}, "repository": {"mode": "name", "value": "software-factory"}, "issueNumber": "={{ $node['Read linked pull request'].json.issue_number }}", "editFields": {"labels": "={{ $node['Read linked pull request'].json.labels.map((name) => ({ label: name })) }}"}}, "id": "c3030001-0000-4000-8000-000000000007", "name": "Mark linked issue Done", "type": "n8n-nodes-base.github", "typeVersion": 1, "position": [1440, 0]},
+    {"parameters": {"content": "This workflow finishes, but never merges: it reads the PR link recorded by the runner on one `Your QA` issue, retrieves that PR directly from GitHub, and checks `merged_at`. Only then does it replace `Your QA` with `Done`. A closed but unmerged PR is ignored for human follow-up.", "height": 160, "width": 590}, "id": "c3030001-0000-4000-8000-000000000008", "name": "PR tracking rules", "type": "n8n-nodes-base.stickyNote", "typeVersion": 1, "position": [820, -200]}
   ],
-  "connections": {},
-  "pinData": {},
-  "active": false,
-  "settings": {"executionOrder": "v1"},
-  "versionId": "c3030001-0000-4000-8000-000000000000",
-  "meta": {"templateCredsSetupCompleted": false},
-  "tags": []
+  "connections": {"Manual test": {"main": [[{"node": "Fetch open GitHub issues", "type": "main", "index": 0}]]}, "Every five minutes": {"main": [[{"node": "Fetch open GitHub issues", "type": "main", "index": 0}]]}, "Fetch open GitHub issues": {"main": [[{"node": "Select one issue in Your QA", "type": "main", "index": 0}]]}, "Select one issue in Your QA": {"main": [[{"node": "Find pull request link on issue", "type": "main", "index": 0}]]}, "Find pull request link on issue": {"main": [[{"node": "Read linked pull request", "type": "main", "index": 0}]]}, "Read linked pull request": {"main": [[{"node": "Comment merged PR", "type": "main", "index": 0}]]}, "Comment merged PR": {"main": [[{"node": "Mark linked issue Done", "type": "main", "index": 0}]]}},
+  "pinData": {}, "active": false, "settings": {"executionOrder": "v1"}, "versionId": "c3030001-0000-4000-8000-000000000000", "meta": {"templateCredsSetupCompleted": false}, "tags": []
 }
